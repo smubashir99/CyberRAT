@@ -1,5 +1,5 @@
 /**
- * CyberRAT — Login Page (2-Factor: Password → Email OTP)
+ * CyberRAT— Login Page (2-Factor: Password → Email OTP)
  * Author: Syed Mubashir Ahmed Hashmi (20089221)
  *
  * Two-step login flow:
@@ -15,26 +15,13 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
 import "./LoginPage.css";
-
-/** Autofill OTP demo credential into step 1 */
-function DemoCred({ role, email, password, onFill }) {
-  return (
-    <div
-      className="login-cred-row"
-      onClick={() => onFill(email, password)}
-      title={`Click to fill ${role} credentials`}
-    >
-      <span className={`badge badge-${role.toLowerCase()}`}>{role}</span>
-      <code>{email}</code>
-    </div>
-  );
-}
-// Main LoginPage component
+// Note: CSS file contains styles for the login card, OTP boxes, and animations
 export default function LoginPage() {
   const { login, verifyOtp } = useAuth();
   const navigate = useNavigate();
 
   // ── Step state: "credentials" | "otp"
+  
   const [step,     setStep]     = useState("credentials");
 
   // ── Step 1 fields
@@ -60,12 +47,11 @@ export default function LoginPage() {
   }, [step]);
 
   // ── Step 1: Submit credentials ──────────────────────────────
-  // Handles the first step of the login process where the user submits their email and password. If successful, 
-  // it transitions to the OTP verification step.
   const handleCredentials = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
+    // Call backend login API
     try {
       const data = await login(email, password);
       // data = { user_id, otp_required, debug_otp? }
@@ -78,10 +64,9 @@ export default function LoginPage() {
       } else {
         toast.success("OTP sent to your email!");
       }
+      // Move to OTP step
       setStep("otp");
-    } 
-    // Handle errors such as invalid credentials or server issues
-    catch (err) {
+    } catch (err) {
       const msg = err.response?.data?.message || "Login failed. Please check your credentials.";
       setError(msg);
       toast.error(msg);
@@ -91,8 +76,6 @@ export default function LoginPage() {
   };
 
   // ── Step 2: Submit OTP ──────────────────────────────────────
-  // Handles the second step of the login process where the user submits the OTP received via email. If successful,
-  // it navigates to the dashboard.
   const handleOtp = async (e) => {
     e.preventDefault();
     setError("");
@@ -103,7 +86,7 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    // Attempt to verify the OTP with the server
+    // Call backend verify OTP API
     try {
       const user = await verifyOtp(userId, code);
       toast.success(`Welcome back, ${user.first_name}! 🛡`);
@@ -121,8 +104,6 @@ export default function LoginPage() {
   };
 
   // ── OTP box keyboard handler ────────────────────────────────
-  // Handles input changes, navigation between boxes, and pasting of OTP codes. It ensures that only numeric input is accepted 
-  // and manages focus between the six OTP input fields.
   const handleOtpChange = (idx, val) => {
     const digit = val.replace(/\D/g, "").slice(-1);
     const next  = [...otp];
@@ -130,12 +111,11 @@ export default function LoginPage() {
     setOtp(next);
     if (digit && idx < 5) otpRefs.current[idx + 1]?.focus();
   };
-  // Handle backspace and arrow key navigation between OTP boxes
+  // Handle backspace and arrow keys for OTP boxes
   const handleOtpKeyDown = (idx, e) => {
     if (e.key === "Backspace" && !otp[idx] && idx > 0) {
       otpRefs.current[idx - 1]?.focus();
     }
-    // Arrow key navigation
     if (e.key === "ArrowLeft"  && idx > 0) otpRefs.current[idx - 1]?.focus();
     if (e.key === "ArrowRight" && idx < 5) otpRefs.current[idx + 1]?.focus();
   };
@@ -150,9 +130,6 @@ export default function LoginPage() {
       otpRefs.current[Math.min(digits.length, 5)]?.focus();
     }
   };
-
-  
-  const fillDemo = (em, pw) => { setEmail(em); setPassword(pw); };
 
   // ── Back to step 1 ──────────────────────────────────────────
   const goBack = () => {
@@ -186,28 +163,27 @@ export default function LoginPage() {
           <span className="login-badge">🪙 JWT</span>
           <span className="login-badge">📧 OTP 2FA</span>
         </div>
-         {/*  Step 1: Credentials form */}
+
         {/* ── Step 1: Credentials ── */}
         {step === "credentials" && (
           <form onSubmit={handleCredentials} noValidate>
             {error && <div className="login-error"><span>⚠</span> {error}</div>}
 
             <div className="login-step-label">Step 1 of 2 — Sign In</div>
-           
-            {/* Email input field */}
+
             <div className="form-group">
               <label className="form-label">Email Address</label>
               <input
                 type="email"
                 className="form-control"
-                placeholder="admin@cyberrat.ie"
+                placeholder="you@company.ie"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoFocus
               />
             </div>
-            {/* Password input field with a link to the forgot password page */}
+
             <div className="form-group">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
@@ -239,10 +215,9 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-        {/* Step 2: OTP verification form */}
+
         {/* ── Step 2: OTP ── */}
         {step === "otp" && (
-      
           <form onSubmit={handleOtp} noValidate>
             {error && <div className="login-error"><span>⚠</span> {error}</div>}
 
@@ -251,8 +226,7 @@ export default function LoginPage() {
             <p className="login-otp-hint">
               Enter the 6-digit code sent to <strong>{email}</strong>
             </p>
-            
-            {/* Show the OTP in dev mode for testing purposes*/}
+
             {/* Dev mode notice */}
             {debugOtp && (
               <div className="login-debug-otp">
@@ -262,11 +236,8 @@ export default function LoginPage() {
                 </span>
               </div>
             )}
-            
+
             {/* OTP boxes */}
-          
-            {/*Input fields for each digit of the OTP code. Users can paste the entire OTP, and the input will automatically 
-            fill the boxes. */}
             <div className="otp-boxes" onPaste={handleOtpPaste}>
               {otp.map((digit, idx) => (
                 <input
@@ -288,16 +259,13 @@ export default function LoginPage() {
               className="btn btn-primary btn-full btn-lg"
               disabled={loading || otp.join("").length < 6}
             >
-        {/* Submit button for verifying the OTP code. It shows a loading spinner when the verification is in progress 
-                 and is disabled until all six digits are entered. */}
               {loading ? (
                 <><div className="spinner" style={{ width: 16, height: 16 }} /> Verifying…</>
               ) : (
                 "Verify & Sign In"
               )}
             </button>
-            {/* Back button to return to the previous step (credentials entry). It resets the OTP fields and any debug information. */}
-            
+
             <button
               type="button"
               className="btn btn-ghost btn-full"
@@ -308,18 +276,6 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-      {/* Demo credentials for quick testing in development mode. Clicking on a demo credential fills the email 
-           and password fields.*/}
-        {/* ── Demo credentials (step 1 only) ── */}
-        {step === "credentials" && (
-          <div className="login-card__demo">
-            <p className="text-muted" style={{ fontSize: 11, marginBottom: 8 }}>
-              DEMO CREDENTIALS (click to fill)
-            </p>
-            <DemoCred role="Admin"   email="admin@cyberrat.com"   password="Admin@CyberRAT2026!"   onFill={fillDemo} />
-            <DemoCred role="Analyst" email="analyst@cyberrat.com" password="Analyst@CyberRAT2026!" onFill={fillDemo} />
-          </div>
-        )} 
 
         {/* ── Signup link ── */}
         {step === "credentials" && (
@@ -328,7 +284,7 @@ export default function LoginPage() {
             <Link to="/signup" className="link-blue">Create one here</Link>
           </p>
         )}
-  
+
         <p className="login-card__footer">
           DBS Dublin · CRAF Framework · Dissertation 2026
         </p>
