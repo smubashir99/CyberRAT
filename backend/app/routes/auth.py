@@ -1,5 +1,5 @@
 """
-CyberRAT v2 — Authentication Routes
+CyberRAT — Authentication Routes
 ======================================
 Author  : Syed Mubashir Ahmed Hashmi (20089221)
 Project : CRAF Dissertation — DBS Dublin
@@ -34,18 +34,13 @@ from flask_jwt_extended import (
     get_jwt_identity,
 )
 
-from app.extensions import db, limiter, mail
+from app.extensions import db, limiter
 from app.models.user import User, Role
 from app.models.otp import OTPCode
 from app.models.audit_log import AuditAction
 from app.middleware.rbac import require_admin, get_current_user
 from app.services.audit import log_event
-
-try:
-    from flask_mail import Message as MailMessage
-    MAIL_AVAILABLE = True
-except ImportError:
-    MAIL_AVAILABLE = False
+from app.services.email_service import send_email
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -95,15 +90,10 @@ def _send_otp_email(user: User, otp_code: str) -> bool:
         print(f"[CyberRAT OTP] User: {user.email}  Code: {otp_code}  (debug mode)")
         return True
 
-    if not MAIL_AVAILABLE:
-        return False
-
-    try:
-        msg = MailMessage(
-            subject     = "CyberRAT — Your Login Verification Code",
-            recipients  = [user.email],
-            sender      = current_app.config.get("MAIL_DEFAULT_SENDER", "noreply@cyberrat.ie"),
-            html        = f"""
+    return send_email(
+        to      = user.email,
+        subject = "CyberRAT — Your Login Verification Code",
+        html    = f"""
 <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;
             background:#0d1117;color:#e6edf3;padding:32px;border-radius:8px;
             border:1px solid #30363d;">
@@ -124,12 +114,7 @@ def _send_otp_email(user: User, otp_code: str) -> bool:
     CyberRAT v2 · DBS Dublin · CRAF Framework · Dissertation 2026
   </p>
 </div>""",
-        )
-        mail.send(msg)
-        return True
-    except Exception as exc:
-        print(f"[CyberRAT] Email send failed for {user.email}: {exc}")
-        return False
+    )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -275,7 +260,7 @@ def login():
     FAIL_MSG = "Invalid email address or password."
 
     user = User.query.filter_by(email=email).first()
-
+    ## ---- Check user exists ----
     if not user:
         log_event(
             action      = AuditAction.LOGIN_FAILED,
@@ -283,6 +268,7 @@ def login():
             user_email  = email,
             status_code = 401,
         )
+        # Do NOT reveal whether the email exists — always return generic failure
         return jsonify({"error": "Unauthorized", "message": FAIL_MSG}), 401
 
     # ---- Check account lockout ----
@@ -298,6 +284,7 @@ def login():
                 user_email  = email,
                 status_code = 423,
             )
+            # Return 423 Locked with remaining lockout time
             return jsonify({
                 "error":   "Account Locked",
                 "message": f"Your account is temporarily locked due to too many failed login attempts. "
@@ -311,7 +298,7 @@ def login():
             user.failed_logins = 0
             user.is_active    = True
             db.session.commit()
-
+ 
     if not user.is_active:
         log_event(
             action      = AuditAction.LOGIN_FAILED,
@@ -319,6 +306,7 @@ def login():
             user_email  = email,
             status_code = 401,
         )
+        # Do NOT reveal whether the email exists — always return generic failure
         return jsonify({"error": "Unauthorized", "message": FAIL_MSG}), 401
 
     # ---- Check password ----
@@ -328,7 +316,7 @@ def login():
             user.locked_at = datetime.utcnow()
             user.is_active = False
         db.session.commit()
-
+        # Log the failed login attempt
         log_event(
             action      = AuditAction.LOGIN_FAILED,
             description = f"Invalid password for '{email}'. Attempts: {user.failed_logins}.",
@@ -343,7 +331,20 @@ def login():
     email_sent       = _send_otp_email(user, otp_plaintext)
 
     debug_mode = current_app.config.get("MAIL_DEBUG_MODE", True)
-
+    # In debug mode, the OTP is not actually emailed — it's returned in the API response for testing.
+    if not email_sent:
+        log_event(
+            action      = "OTP_SEND_FAILED",
+            description = f"Could not email the OTP to '{email}'.",
+            user_id     = user.id,
+            user_email  = email,
+            status_code = 503,
+        )
+        return jsonify({
+            "error":   "Service Unavailable",
+            "message": "We could not send your verification code by email. Please try again in a few minutes.",
+        }), 503
+    # Log the OTP sent event (even in debug mode, for consistency)
     log_event(
         action      = "OTP_SENT",
         description = f"OTP sent for '{email}' (debug={debug_mode}, sent={email_sent}).",
@@ -351,7 +352,7 @@ def login():
         user_email  = email,
         status_code = 200,
     )
-
+    # In debug mode, the OTP is returned in the API response for testing purposes.
     response = {
         "message":      "OTP sent to your email. Enter the 6-digit code to continue.",
         "otp_required": True,
@@ -391,13 +392,13 @@ def verify_otp():
 
     user_id  = data.get("user_id")
     otp_code = str(data.get("otp", "")).strip()
-
+    # Validation: both user_id and otp_code are required
     if not user_id or not otp_code:
         return jsonify({
             "error": "Validation Error",
             "message": "Both 'user_id' and 'otp' are required."
         }), 422
-
+    # Validate user_id is an integer
     user = User.query.get(user_id)
     if not user or not user.is_active:
         return jsonify({"error": "Unauthorized", "message": "Invalid session."}), 401
@@ -423,7 +424,7 @@ def verify_otp():
 
     access_token  = create_access_token(identity=user.email)
     refresh_token = create_refresh_token(identity=user.email)
-
+    # Log the successful login event
     log_event(
         action      = AuditAction.LOGIN_SUCCESS,
         description = f"User '{user.email}' authenticated (OTP verified).",
@@ -431,7 +432,7 @@ def verify_otp():
         user_email  = user.email,
         status_code = 200,
     )
-
+    # Return tokens and user info
     return jsonify({
         "access_token":  access_token,
         "refresh_token": refresh_token,
@@ -499,10 +500,10 @@ def update_profile():
 
     first_name = data.get("first_name", "").strip()
     last_name  = data.get("last_name",  "").strip()
-
+    
     if not first_name and not last_name:
         return jsonify({"error": "Bad Request", "message": "Provide at least first_name or last_name."}), 400
-
+    
     if first_name:
         if len(first_name) > 100:
             return jsonify({"error": "Bad Request", "message": "first_name must be ≤ 100 characters."}), 400
@@ -512,7 +513,7 @@ def update_profile():
         if len(last_name) > 100:
             return jsonify({"error": "Bad Request", "message": "last_name must be ≤ 100 characters."}), 400
         user.last_name = last_name
-
+    
     db.session.commit()
 
     log_event(
@@ -882,12 +883,13 @@ def forgot_password():
     frontend    = current_app.config.get("FRONTEND_URL", "http://localhost:3000")
     reset_url   = f"{frontend}/reset-password?token={token_plain}&email={email}"
 
-    if not debug_mode and MAIL_AVAILABLE:
-        try:
-            msg = MailMessage(
-                subject    = "CyberRAT — Password Reset Request",
-                recipients = [email],
-                html       = f"""
+    if not debug_mode:
+        # Always answer the same way (no account enumeration), even if sending fails;
+        # a failure is printed and logged by the email service.
+        send_email(
+            to      = email,
+            subject = "CyberRAT — Password Reset Request",
+            html    = f"""
 <div style="font-family:Arial,sans-serif;max-width:500px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px">
   <div style="text-align:center;margin-bottom:20px">
     <span style="font-size:40px">🛡</span>
@@ -907,10 +909,7 @@ def forgot_password():
     DBS Dublin · CRAF Framework · Dissertation 2026
   </p>
 </div>""",
-            )
-            mail.send(msg)
-        except Exception as exc:
-            current_app.logger.error(f"Password reset email failed for {email}: {exc}")
+        )
 
     log_event(
         action      = "PASSWORD_RESET_REQUESTED",

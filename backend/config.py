@@ -1,5 +1,5 @@
 """
-CyberRAT v2 — Application Configuration
+CyberRAT — Application Configuration
 =========================================
 Author  : Syed Mubashir Ahmed Hashmi (20089221)
 Project : CRAF Dissertation — DBS Dublin
@@ -114,6 +114,13 @@ class Config:
     MAIL_USERNAME      = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD      = os.environ.get("MAIL_PASSWORD", "")
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "noreply@cyberrat.ie")
+    MAIL_SENDER_NAME   = os.environ.get("MAIL_SENDER_NAME", "CyberRAT")
+
+    # ---- Brevo email API (HTTPS) ----
+    # If set, emails are sent through Brevo's HTTPS API instead of SMTP.
+    # Needed on Render: its free plan blocks outbound SMTP ports.
+    # MAIL_DEFAULT_SENDER must be a sender address verified in Brevo.
+    BREVO_API_KEY      = os.environ.get("BREVO_API_KEY", "")
     # When True: OTP is returned in JSON (dev/demo mode).
     # When False: OTP is emailed only (production mode).
     MAIL_DEBUG_MODE    = os.environ.get("MAIL_DEBUG_MODE", "true").lower() == "true"
