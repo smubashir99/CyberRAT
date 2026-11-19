@@ -11,7 +11,7 @@
  * assessment data is derived from control adoption rates
  * measured in the MTU/NCSC Ireland SME Survey 2025 (n=894).
  *
- * Data source: CafeBrid_Dataset_v3.xlsx — CyberRAT_Assessments sheet
+ * Data source: CRAF_Master_Dataset_v1.xlsx — CyberRAT_Assessments sheet
  * Three assessments (A001, A002, A003) show score improvement as
  * cybersecurity controls are progressively implemented.
  *
@@ -46,8 +46,8 @@ import "./CaseStudyPage.css";
 
    Scoring verification:
    A001: weighted_sum = 35.0  → 35/89×10 = 3.93  (Critical)
-   A002: weighted_sum = 54.0  → 54/89×10 = 6.07  (Moderate)
-   A003: weighted_sum = 89.0  → 89/89×10 = 10.00 (High Resilience)
+   A002: weighted_sum = 54.0  → 54/89×10 = 6.07  (Medium)
+   A003: weighted_sum = 89.0  → 89/89×10 = 10.00 (Low)
 
    A001 breakdown: c1(5→1.0×10) + c4(3→0.5×9) + c5(3→0.5×9) +
                    c6(5→1.0×8) + c9(5→1.0×8) = 10+4.5+4.5+8+8 = 35
@@ -112,7 +112,7 @@ const CASE_ASSESSMENTS = [
       "VPN for remote access",
     ],
     narrative:
-      "Café Bríd implemented four low-cost quick wins: MFA on email (free via Google Workspace), enrolled all staff in NCSC's free cybersecurity awareness training, separated guest Wi-Fi from staff network, and strengthened the password policy. Total cost: €0. Score jumped from 3.93 → 6.07, crossing from Critical into Moderate risk — demonstrating that even simple, zero-cost controls have a significant impact on an SME's cybersecurity posture.",
+      "Café Bríd implemented four low-cost quick wins: MFA on email (free via Google Workspace), enrolled all staff in NCSC's free cybersecurity awareness training, separated guest Wi-Fi from staff network, and strengthened the password policy. Total cost: €0. Score jumped from 3.93 → 6.07, crossing from Critical into Medium risk — demonstrating that even simple, zero-cost controls have a significant impact on an SME's cybersecurity posture.",
   },
   {
     id: "A003",
@@ -139,7 +139,7 @@ const CASE_ASSESSMENTS = [
     ],
     controlsMissing: [],
     narrative:
-      "All 10 framework controls are fully implemented. Estimated total cost: ~€2,400/year (Microsoft 365 Business Basic with Defender, Backblaze cloud backup, WireGuard VPN — all SME-affordable). Score reached 10.00 — maximum High Resilience. This directly validates the dissertation claim: NIS2-aligned cybersecurity is achievable for a small business without a dedicated security team, using the framework as a structured, low-cost roadmap.",
+      "All 10 framework controls are fully implemented. Estimated total cost: ~€2,400/year (Microsoft 365 Business Basic with Defender, Backblaze cloud backup, WireGuard VPN — all SME-affordable). Score reached 10.00, the maximum (Low risk). This directly validates the dissertation claim: NIS2-aligned cybersecurity is achievable for a small business without a dedicated security team, using the framework as a structured, low-cost roadmap.",
   },
 ];
 
@@ -182,7 +182,7 @@ export default function CaseStudyPage() {
     try {
       const payload = {
         company_name: `Café Bríd — Hypothetical Case Study (${caseStudy.id})`,
-        sector: "Retail & E-Commerce",
+        sector: "Retail",
         company_size: "11–50",
         answers: caseStudy.answers,
       };
@@ -216,7 +216,7 @@ export default function CaseStudyPage() {
         <h1 className="page-title">Café Bríd — Hypothetical SME Case Study</h1>
         <p className="page-subtitle">
           Fictional Irish Retail SME · Dublin · 11–50 employees ·{" "}
-          <span className="tag-source">Data: CafeBrid_Dataset_v3.xlsx</span>
+          <span className="tag-source">Data: CRAF_Master_Dataset_v1.xlsx</span>
         </p>
       </div>
 
@@ -386,7 +386,7 @@ export default function CaseStudyPage() {
           </BarChart>
         </ResponsiveContainer>
         <p className="chart-footnote">
-          Source: CafeBrid_Dataset_v3.xlsx — CyberRAT_Assessments sheet.
+          Source: CRAF_Master_Dataset_v1.xlsx — CyberRAT_Assessments sheet.
           Café Bríd is a fictional business constructed for this research; not a real company.
         </p>
       </div>
@@ -399,10 +399,10 @@ export default function CaseStudyPage() {
           Each produces a unique result — compare them in the Assessment History page.
         </p>
         <div className="case-sector-note">
-          <span className="case-sector-badge">🏪 Sector: Retail &amp; E-Commerce</span>
+          <span className="case-sector-badge">🏪 Sector: Retail</span>
           <span className="case-sector-info">
             Café Bríd is a fictional Irish retail SME — all three assessments use the
-            Retail &amp; E-Commerce sector for consistent benchmark comparison.
+            Retail sector for consistent benchmark comparison.
             The three different <strong>risk levels</strong> (Critical → Medium → Low)
             reflect progressive cybersecurity improvements within the same business sector.
           </span>

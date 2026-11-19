@@ -10,7 +10,7 @@
  * C1–C10 are directly derived from MTU/NCSC Ireland Cybersecurity
  * SME Survey 2025 (n=894). Each criterion corresponds to a real
  * measured control with empirically validated adoption rates.
- * Source: CafeBrid_Dataset_v3.xlsx — Sheet: MTU_Control_Indicators
+ * Source: CRAF_Master_Dataset_v1.xlsx — Sheet: MTU_Control_Indicators
  *
  * C1  Automated Data Backup             (Adoption: 26% — Recover)
  * C2  Multi-Factor Authentication       (Adoption: 39% — Protect)
@@ -23,8 +23,8 @@
  * C9  Automatic Software Updates        (Adoption: 39% — Protect)
  * C10 VPN for Remote Access             (Adoption: 24% — Protect)
  *
- * Weights are assigned proportional to adoption gap severity:
- * lower adoption = higher weight (bigger gap = bigger risk to SMEs)
+ * Weights follow each control's risk impact level (MTU dataset):
+ * Critical = 10, High = 9, Medium = 8; VPN = 7 (remote access only).
  * ─────────────────────────────────────────────────────────────────
  */
 
@@ -33,6 +33,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { assessmentAPI } from "../services/api";
 import "./AssessmentPage.css";
+import { SECTOR_OPTIONS } from "../data/mtuBenchmarks";
 
 /* ─────────────────────────────────────────────────────────────
    Framework Criteria Definitions  (C1–C10)
@@ -40,9 +41,9 @@ import "./AssessmentPage.css";
    Criteria are grounded in empirical data from the MTU/NCSC
    Ireland SME Cybersecurity Survey 2025 (n=894 Irish SMEs).
    Adoption rates are real measured values from that survey.
-   Weights reflect adoption gap: lower adoption = higher weight.
+   Weights follow risk impact level: Critical 10, High 9, Medium 8 (VPN 7).
 
-   Source: CafeBrid_Dataset_v3.xlsx — MTU_Control_Indicators
+   Source: CRAF_Master_Dataset_v1.xlsx — MTU_Control_Indicators
    Dataset reference: MTU/NCSC Ireland, 2025; Eurostat ICT Survey
 ───────────────────────────────────────────────────────────── */
 // Each criterion has:
@@ -209,11 +210,8 @@ const CRITERIA = [
   },
 ];
 
-const SECTORS = [
-  "Technology", "Finance & Banking", "Healthcare",
-  "Retail & E-Commerce", "Manufacturing", "Professional Services",
-  "Education", "Government", "Logistics & Transport", "Other",
-];
+// Sectors from the MTU/NCSC 2025 report, so results can be benchmarked.
+const SECTORS = SECTOR_OPTIONS;
 const SIZES = ["1–10", "11–50", "51–200", "201–500", "500+"];
 const NIST_COLORS = {
   Identify: "#58a6ff",

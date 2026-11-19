@@ -1,5 +1,5 @@
 """
-CyberRAT v2 — CRAF Scoring Engine
+CyberRAT — CRAF Scoring Engine
 ======================================
 Author  : Syed Mubashir Ahmed Hashmi (20089221)
 Project : CRAF Dissertation — DBS Dublin
@@ -31,10 +31,10 @@ Framework Scoring Formula:
   Criteria are empirically grounded in MTU/NCSC Ireland SME
   Cybersecurity Survey 2025 (n=894 Irish SMEs).
   Each criterion maps to a MEASURED control with a known adoption rate.
-  Weights are assigned proportional to adoption GAP severity:
-    lower adoption = higher weight (bigger real-world risk gap)
+  Weights follow each control's risk impact level in the dataset:
+    Critical = 10, High = 9, Medium = 8 (VPN = 7: remote access only)
 
-  Source: CafeBrid_Dataset_v3.xlsx — MTU_Control_Indicators sheet
+  Source: CRAF_Master_Dataset_v1.xlsx — MTU_Control_Indicators sheet
 
   C1  (W=10) RECOVER    — Automated Data Backup         (adoption: 26%)
   C2  (W=10) PROTECT    — Multi-Factor Authentication   (adoption: 39%)
@@ -60,11 +60,13 @@ from typing import Dict, List, Any
 
 # ----------------------------------------------------------------
 # Criterion weights (CRAF framework)
-# Empirically grounded in MTU/NCSC Ireland Survey 2025 (n=894).
-# Weight = f(adoption gap): controls with lowest SME adoption
-# receive highest weights as they represent the greatest risk gap.
-#
-# Source: CafeBrid_Dataset_v3.xlsx — MTU_Control_Indicators
+# The ten controls are the "Top 10" controls in the MTU/NCSC Ireland
+# SME survey 2025 (n=894). Each weight comes from the control's risk
+# impact level (CRAF_Master_Dataset, sheet MTU_Control_Indicators):
+#     Critical = 10   High = 9   Medium = 8
+# VPN is Medium but gets 7, because it only matters for SMEs that
+# allow remote access. The adoption rate (and gap) is shown for
+# context and drives the recommendation text, not the weight.
 # ----------------------------------------------------------------
 CRITERION_WEIGHTS: Dict[str, int] = {
     "c1_data_backup":            10,   # Automated Data Backup         (adoption: 26%, gap: 74%)
@@ -81,23 +83,28 @@ CRITERION_WEIGHTS: Dict[str, int] = {
 
 MAX_WEIGHTED_SUM: int = sum(CRITERION_WEIGHTS.values())  # 89
 
-# MTU/NCSC 2025 Irish SME sector benchmarks (for comparison)
-# Source: CafeBrid_Dataset_v3.xlsx — MTU_Sector_Data sheet
+# MTU/NCSC 2025 Irish SME sector cyber-resilience scores (/10), report p.6
+# Source: CRAF_Master_Dataset, sheet MTU_Sector_Data (all 11 sectors)
 SECTOR_BENCHMARKS: Dict[str, float] = {
-    "retail":                4.4,
-    "technology":            6.2,
-    "finance & banking":     7.1,
-    "healthcare":            5.8,
-    "manufacturing":         4.9,
-    "professional services": 5.5,
-    "education":             5.1,
-    "government":            6.8,
-    "logistics & transport": 4.7,
-    "other":                 4.4,   # Default to Retail (closest SME average)
+    "ict, media and telecoms":                       5.7,
+    "tourism and hospitality":                       4.9,
+    "transport and storage":                         4.7,
+    "food and drink production":                     4.6,
+    "rental, hiring and real estate":                4.5,
+    "retail":                                        4.4,
+    "education and training":                        4.4,
+    "professional services":                         3.9,
+    "construction":                                  3.6,
+    "craft and design":                              3.5,
+    "healthcare":                                    3.3,
 }
 
+# Unweighted mean of the 11 sector scores (47.5 / 11), used for sectors
+# that are not in the MTU report (e.g. "Other").
+IRISH_SME_AVERAGE: float = round(sum(SECTOR_BENCHMARKS.values()) / len(SECTOR_BENCHMARKS), 1)
+
 # MTU/NCSC 2025 Irish SME control adoption rates (%)
-# Source: CafeBrid_Dataset_v3.xlsx — MTU_Control_Indicators sheet
+# Source: CRAF_Master_Dataset_v1.xlsx — MTU_Control_Indicators sheet
 CONTROL_ADOPTION_RATES: Dict[str, int] = {
     "c1_data_backup":           26,
     "c2_mfa":                   39,
@@ -178,15 +185,16 @@ def compute_detect_level(raw_answers: Dict) -> float:
 def get_sector_benchmark(sector: str) -> float:
     """
     Return the MTU/NCSC 2025 sector average score for a given sector.
-    Data source: CafeBrid_Dataset_v3.xlsx — MTU_Sector_Data sheet
+    Data source: CRAF_Master_Dataset — MTU_Sector_Data sheet (report p.6).
+    Sectors not in the report fall back to the Irish SME average.
 
     Args:
         sector: Sector name (case-insensitive).
 
     Returns:
-        Sector average score (0–10), or 4.4 (Retail average) as default.
+        Sector average score (0–10), or the Irish SME average if the sector is not in the report.
     """
-    return SECTOR_BENCHMARKS.get(sector.lower().strip(), 4.4)
+    return SECTOR_BENCHMARKS.get((sector or "").lower().strip(), IRISH_SME_AVERAGE)
 
 
 def get_risk_level(score: float) -> str:
@@ -355,7 +363,7 @@ def compute_score(answers: Dict[str, float]) -> Dict[str, Any]:
 # ----------------------------------------------------------------
 # Recommendation generator
 # Each template aligned to MTU/NCSC 2025 Irish SME survey findings.
-# Adoption rates from CafeBrid_Dataset_v3.xlsx — MTU_Control_Indicators
+# Adoption rates from CRAF_Master_Dataset_v1.xlsx — MTU_Control_Indicators
 # ----------------------------------------------------------------
 RECOMMENDATION_TEMPLATES: Dict[str, str] = {
     "c1_data_backup": (

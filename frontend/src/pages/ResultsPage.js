@@ -1,5 +1,5 @@
 /**
- * CyberRAT v2 — Results Page
+ * CyberRAT — Results Page
  * Author: Syed Mubashir Ahmed Hashmi (20089221)
  *
  * Two views:
@@ -20,24 +20,9 @@ import { resultsAPI } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import RecommendationsPanel from "../components/RecommendationsPanel";
 import "./ResultsPage.css";
+import { MTU_SECTORS, IRISH_SME_AVG, findSectorBenchmark } from "../data/mtuBenchmarks";
 
-/* ────────────────────────────────────────────────────────────────
-   MTU/NCSC Ireland SME Survey 2025 data (n=894)
-   Source: CafeBrid_Dataset_v3.xlsx — MTU_Sector_Data sheet
-   Used for Irish sector benchmark comparison on results page.
-   ──────────────────────────────────────────────────────────────── */
-const SECTOR_BENCHMARKS = {
-  "Retail & E-Commerce":     4.4,
-  "Technology":              6.2,
-  "Finance & Banking":       7.1,
-  "Healthcare":              5.8,
-  "Manufacturing":           4.9,
-  "Professional Services":   5.5,
-  "Education":               5.1,
-  "Government":              6.8,
-  "Logistics & Transport":   4.7,
-  "Other":                   4.4,
-};
+/* Irish SME sector benchmarks: MTU/NCSC 2025 (shared data file). */
 
 // MTU/NCSC 2025 SME control adoption rates — all Irish sectors (n=894)
 const CONTROL_ADOPTION = [
@@ -372,9 +357,9 @@ function ResultDetail({ id }) {
   }));
 
   const riskClass = (scores.risk_level || "critical").toLowerCase();
-  const sectorBenchmark = SECTOR_BENCHMARKS[assessment.sector] ?? 4.4;
+  const sectorBenchmark = findSectorBenchmark(assessment.sector).avg;
   const overallScore = parseFloat(scores.overall ?? 0);
-  const vsIrishAvg = overallScore - 4.4;   // vs Irish SME average (all sectors)
+  const vsIrishAvg = overallScore - IRISH_SME_AVG;   // vs Irish SME average (mean of 11 MTU sectors)
   const vsSector   = overallScore - sectorBenchmark;
 
   return (
@@ -481,7 +466,7 @@ function ResultDetail({ id }) {
           </p>
           <div className="benchmark-chips">
             <span className={`benchmark-chip ${vsIrishAvg >= 0 ? "benchmark-chip--above" : "benchmark-chip--below"}`}>
-              {vsIrishAvg >= 0 ? "▲" : "▼"} {Math.abs(vsIrishAvg).toFixed(2)} vs Irish SME avg (4.4)
+              {vsIrishAvg >= 0 ? "▲" : "▼"} {Math.abs(vsIrishAvg).toFixed(2)} vs Irish SME avg ({IRISH_SME_AVG})
             </span>
             <span className={`benchmark-chip ${vsSector >= 0 ? "benchmark-chip--above" : "benchmark-chip--below"}`}>
               {vsSector >= 0 ? "▲" : "▼"} {Math.abs(vsSector).toFixed(2)} vs {assessment.sector} avg ({sectorBenchmark})
@@ -575,8 +560,8 @@ function ResultDetail({ id }) {
           <div>
             <h4 className="chart-sub-title">Café Bríd (Hypothetical) — Framework Score Progression (Case Study)</h4>
             <p className="card-desc-sm">
-              Real-world SME case study: score progression as controls were implemented.
-              A001 = baseline (same as Irish Retail avg 4.4). A003 = full controls applied.
+              Hypothetical SME case study: score progression as controls were implemented.
+              A001 = baseline (3.93, just below the Irish Retail average of 4.4). A003 = all controls applied.
             </p>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={CASE_STUDY_PROGRESSION} barSize={48}>
@@ -615,8 +600,8 @@ function ResultDetail({ id }) {
                   <tr><th>Sector</th><th>Avg Score</th><th>Risk</th></tr>
                 </thead>
                 <tbody>
-                  {Object.entries(SECTOR_BENCHMARKS).map(([sec, avg]) => (
-                    <tr key={sec} className={sec === assessment.sector ? "sector-table__row--highlight" : ""}>
+                  {MTU_SECTORS.map(({ sector: sec, avg }) => (
+                    <tr key={sec} className={sec === findSectorBenchmark(assessment.sector).sector ? "sector-table__row--highlight" : ""}>
                       <td>{sec}</td>
                       <td>{avg}/10</td>
                       <td><span className={`badge badge-${avg >= 8 ? "low" : avg >= 6 ? "medium" : avg >= 4 ? "high" : "critical"}`} style={{ fontSize: 10, padding: "1px 6px" }}>

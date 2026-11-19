@@ -3,13 +3,13 @@
  * Author: Syed Mubashir Ahmed Hashmi (20089221)
  *
  * Shows user's latest assessment score vs:
- *   - Irish SME all-sector average (4.4)
+ *   - Irish SME average (unweighted mean of the 11 MTU sector scores)
  *   - User's own sector average (from MTU/NCSC 2025)
- *   - All sector averages side-by-side
- *   - Percentile ranking among Irish SMEs
+ *   - All 11 sector averages side-by-side
+ *   - How many sector averages the user's score is above
  *   - Control-level comparison: user vs Irish average adoption
  *
- * Data source: MTU/NCSC Ireland SME Survey 2025 (n=894)
+ * Data source: MTU/NCSC, SME Cyber Resilience: State of the Sector 2025 (n=894)
  */
 
 import React, { useEffect, useState } from "react";
@@ -21,24 +21,12 @@ import {
   ComposedChart, Line,
 } from "recharts";
 import { resultsAPI } from "../services/api";
+import { MTU_SECTORS, IRISH_SME_AVG, findSectorBenchmark } from "../data/mtuBenchmarks";
 import "./BenchmarkPage.css";
 
-/* ── MTU/NCSC 2025 sector data (n=894) ───────────────────────── */
-// Source: MTU/NCSC Ireland SME Cybersecurity Survey 2025
-const SECTOR_DATA = [
-  { sector: "Finance & Banking",     avg: 7.1, risk: "medium",   n: 72  },
-  { sector: "Government",            avg: 6.8, risk: "medium",   n: 48  },
-  { sector: "Technology",            avg: 6.2, risk: "medium",   n: 134 },
-  { sector: "Healthcare",            avg: 5.8, risk: "high",     n: 89  },
-  { sector: "Professional Services", avg: 5.5, risk: "high",     n: 112 },
-  { sector: "Education",             avg: 5.1, risk: "high",     n: 67  },
-  { sector: "Manufacturing",         avg: 4.9, risk: "high",     n: 98  },
-  { sector: "Logistics & Transport", avg: 4.7, risk: "high",     n: 83  },
-  { sector: "Retail & E-Commerce",   avg: 4.4, risk: "high",     n: 147 },
-  { sector: "Other",                 avg: 4.4, risk: "high",     n: 44  },
-];
-
-const IRISH_SME_AVG = 4.4; // All-sector weighted average
+/* ── MTU/NCSC 2025 sector data ──────────────────────────────── */
+// Sector scores and the Irish SME average come from one shared file,
+// so every page shows the same published MTU/NCSC 2025 figures.
 
 /* ── Control adoption data (MTU/NCSC 2025) ───────────────────── */
 // Each control has a weight (W) in the NIST CSF framework, and adoption % among Irish SMEs.
@@ -79,28 +67,9 @@ function riskLabel(score) {
   return "Critical";
 }
 
-/** Estimate percentile among Irish SMEs based on score distribution */
-// The percentile estimates are derived from the MTU/NCSC 2025 survey distribution:
-function estimatePercentile(score) {
-  // Derived from MTU/NCSC 2025 distribution:
-  // ~12% score ≥8, ~28% score 6-7.9, ~40% score 4-5.9, ~20% score <4
-  // This is a rough estimate and may not be precise.
-  if (score >= 9.5) return 99;
-  if (score >= 9.0) return 97;
-  if (score >= 8.5) return 95;
-  if (score >= 8.0) return 88;
-  if (score >= 7.5) return 82;
-  if (score >= 7.0) return 76;
-  if (score >= 6.5) return 66;
-  if (score >= 6.0) return 58;
-  if (score >= 5.5) return 50;
-  if (score >= 5.0) return 42;
-  if (score >= 4.5) return 34;
-  if (score >= 4.0) return 26;
-  if (score >= 3.5) return 18;
-  if (score >= 3.0) return 12;
-  if (score >= 2.0) return 7;
-  return 3;
+/** How many of the 11 MTU sector averages are below this score (an honest, data-based rank). */
+function sectorsBelow(score) {
+  return MTU_SECTORS.filter((s) => s.avg < score).length;
 }
 
 /* ── Score gauge ──────────────────────────────────────────────── */
@@ -191,16 +160,15 @@ export default function BenchmarkPage() {
     : sortedResults[0];
 
   const score     = parseFloat(latest.overall_score ?? latest.scores?.overall ?? 0);
-  const sector    = latest.sector || "Other";
-  const sectorRow = SECTOR_DATA.find(
-    (s) => s.sector.toLowerCase() === sector.toLowerCase()
-  ) || SECTOR_DATA[SECTOR_DATA.length - 1];
-  const percentile = estimatePercentile(score);
+  const sectorRow = findSectorBenchmark(latest.sector);
+  // Label for the user's sector; sectors not in the MTU report use the SME average.
+  const sector    = sectorRow.inReport ? sectorRow.sector : "Irish SME average";
+  const rankBelow = sectorsBelow(score);
   const vsSMEAvg   = +(score - IRISH_SME_AVG).toFixed(2);
   const vsSector   = +(score - sectorRow.avg).toFixed(2);
 
   /* ── Sector bar chart data: inject user score ── */
-  const sectorBarData = SECTOR_DATA.map((s) => ({
+  const sectorBarData = MTU_SECTORS.map((s) => ({
     ...s,
     isUser: s.sector.toLowerCase() === sector.toLowerCase(),
     userScore: s.sector.toLowerCase() === sector.toLowerCase() ? score : null,
@@ -214,8 +182,10 @@ export default function BenchmarkPage() {
   const radarData = domainKeys.map((k) => ({
     domain:  k.charAt(0).toUpperCase() + k.slice(1),
     user:    parseFloat(domainScores[k] ?? 0),
-    sector:  parseFloat((sectorRow.avg * 0.9).toFixed(1)), // estimated sector domain avg
-    smeAvg:  parseFloat((IRISH_SME_AVG * 0.9).toFixed(1)),
+    // MTU reports one overall score per sector (no per-domain scores),
+    // so the sector and SME lines are drawn at their overall averages.
+    sector:  sectorRow.avg,
+    smeAvg:  IRISH_SME_AVG,
   }));
 
   /* ── Score trend with benchmarks ── */
@@ -299,12 +269,12 @@ export default function BenchmarkPage() {
         <ScoreGauge
           score={IRISH_SME_AVG}
           label="Irish SME Average"
-          sub="All sectors (n=894)"
+          sub="Mean of 11 sectors (MTU/NCSC 2025)"
         />
         <ScoreGauge
           score={sectorRow.avg}
-          label={`${sector} Average`}
-          sub={`Sector benchmark (n≈${sectorRow.n})`}
+          label={sectorRow.inReport ? `${sector} Average` : "Your Sector"}
+          sub={sectorRow.inReport ? "MTU/NCSC 2025 sector score" : "Sector not in MTU report"}
         />
 
         <div className="bm-delta-cards">
@@ -319,9 +289,9 @@ export default function BenchmarkPage() {
             <span className="bm-delta__label">vs {sector}</span>
           </div>
           <div className="bm-delta bm-delta--percentile">
-            <span className="bm-delta__arrow">%</span>
-            <span className="bm-delta__val">{percentile}</span>
-            <span className="bm-delta__label">Percentile rank</span>
+            <span className="bm-delta__arrow">#</span>
+            <span className="bm-delta__val">{rankBelow}/11</span>
+            <span className="bm-delta__label">Sector averages below you</span>
           </div>
         </div>
       </div>
@@ -438,13 +408,12 @@ export default function BenchmarkPage() {
                   <th>Sector</th>
                   <th>Avg Score</th>
                   <th>Risk Level</th>
-                  <th>Sample (n)</th>
                   <th>vs Your Score</th>
                 </tr>
               </thead>
               <tbody>
               {/* Sort sectors by avg score descending, then map to table rows */}
-                {SECTOR_DATA.sort((a, b) => b.avg - a.avg).map((s) => {
+                {[...MTU_SECTORS].sort((a, b) => b.avg - a.avg).map((s) => {
                   const diff    = +(score - s.avg).toFixed(2);
                   const isUser  = s.sector.toLowerCase() === sector.toLowerCase();
                   return (
@@ -452,11 +421,10 @@ export default function BenchmarkPage() {
                       <td>{isUser ? <strong style={{ color: "#00d4de" }}>▶ {s.sector}</strong> : s.sector}</td>
                       <td style={{ fontWeight: 600 }}>{s.avg}/10</td>
                       <td>
-                        <span className={`badge badge-${s.risk}`} style={{ fontSize: 10 }}>
-                          {s.risk.charAt(0).toUpperCase() + s.risk.slice(1)}
+                        <span className={`badge badge-${riskLabel(s.avg).toLowerCase()}`} style={{ fontSize: 10 }}>
+                          {riskLabel(s.avg)}
                         </span>
                       </td>
-                      <td style={{ color: "#484f58" }}>{s.n}</td>
                       <td style={{ color: diff > 0 ? "#3fb950" : diff < 0 ? "#f85149" : "#8b949e", fontWeight: 600 }}>
                         {diff > 0 ? `+${diff} ▲` : diff < 0 ? `${diff} ▼` : "Equal"}
                       </td>
@@ -530,7 +498,7 @@ export default function BenchmarkPage() {
           {/* Radar overlay: user vs sector vs SME avg */}
           <div className="bm-radar-wrap">
             <div className="bm-panel__title" style={{ marginTop: 24 }}>
-              NIST Domain Scores — You vs Sector vs Irish SME Average
+              NIST Domain Scores — You vs Sector and Irish SME Overall Averages
             </div>
             <ResponsiveContainer width="100%" height={300}>
               <RadarChart data={radarData}>
@@ -603,26 +571,26 @@ export default function BenchmarkPage() {
             </ComposedChart>
           </ResponsiveContainer>
 
-          {/* Percentile context */}
+          {/* Sector rank context */}
           <div className="bm-percentile-card">
             <div className="bm-percentile-card__left">
-              <div className="bm-percentile-card__pct">{percentile}<sup>th</sup></div>
-              <div className="bm-percentile-card__label">Percentile</div>
+              <div className="bm-percentile-card__pct">{rankBelow}/11</div>
+              <div className="bm-percentile-card__label">Sectors below</div>
             </div>
             <div className="bm-percentile-card__right">
               <p>
-                Your score of <strong style={{ color: riskColor(score) }}>{score}/10</strong> places you
-                in the <strong>{percentile}th percentile</strong> among Irish SMEs surveyed in the
-                MTU/NCSC 2025 study (n=894).
+                Your score of <strong style={{ color: riskColor(score) }}>{score}/10</strong> is higher
+                than the average score of <strong>{rankBelow} of the 11</strong> Irish SME sectors in the
+                MTU/NCSC 2025 study.
               </p>
               <p>
-                {percentile >= 75
-                  ? "🏆 You are in the top quartile of Irish SME cybersecurity maturity."
-                  : percentile >= 50
-                  ? "📈 You are above the Irish SME median. Continue improving to reach the top quartile."
-                  : percentile >= 25
-                  ? "⚠ You are below the Irish SME median. Priority improvements needed."
-                  : "🔴 You are in the bottom quartile. Immediate action is strongly recommended."}
+                {rankBelow === 11
+                  ? "🏆 You are above every sector average in the study."
+                  : rankBelow >= 6
+                  ? "📈 You are above most sector averages. Keep closing the remaining gaps."
+                  : rankBelow >= 1
+                  ? "⚠ You are below most sector averages. Priority improvements are needed."
+                  : "🔴 You are below every sector average. Immediate action is strongly recommended."}
               </p>
             </div>
           </div>
@@ -631,7 +599,7 @@ export default function BenchmarkPage() {
 
       {/* ── Footer note ── */}
       <div className="bm-footer">
-        <span>📄 Source: MTU/NCSC Ireland SME Cybersecurity Survey 2025 (n=894 Irish SMEs)</span>
+        <span>📄 Source: MTU/NCSC, SME Cyber Resilience: State of the Sector 2025 (n=894 Irish SMEs)</span>
         <Link to="/results" className="bm-footer__link">← All Assessments</Link>
       </div>
     </div>
