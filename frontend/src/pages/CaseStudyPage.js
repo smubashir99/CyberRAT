@@ -25,9 +25,9 @@
  */
 
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer, Tooltip,
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip,
   LineChart, Line, CartesianGrid, ReferenceLine, Legend,
 } from "recharts";
 import toast from "react-hot-toast";
@@ -167,7 +167,6 @@ const CRITERION_LABELS = {
 /* ────────────────────────────────────────────────────────────── */
 
 export default function CaseStudyPage() {
-  const navigate  = useNavigate();
   const [active,   setActive]   = useState(0);   // 0=A001, 1=A002, 2=A003
   const [running,  setRunning]  = useState({});  // { "A001": true/false, ... }
   const [results,  setResults]  = useState({});  // { "A001": assessmentId, ... }

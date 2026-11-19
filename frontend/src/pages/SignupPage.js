@@ -25,7 +25,7 @@ const RULES = [
   { id: "len",  label: "At least 8 characters",        test: (p) => p.length >= 8 },
   { id: "upper",label: "One uppercase letter (A–Z)",   test: (p) => /[A-Z]/.test(p) },
   { id: "digit",label: "One digit (0–9)",              test: (p) => /\d/.test(p) },
-  { id: "spec", label: "One special character (!@#…)", test: (p) => /[!@#$%^&*()\-_=+\[\]{}|;':",.<>?/`~\\]/.test(p) },
+  { id: "spec", label: "One special character (!@#…)", test: (p) => /[!@#$%^&*()\-_=+[\]{}|;':",.<>?/`~\\]/.test(p) },
 ];
 // PasswordRule component displays a single password rule with a checkmark if met, or an empty circle if not met.
 function PasswordRule({ met, label }) {

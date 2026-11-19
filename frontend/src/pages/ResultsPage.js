@@ -13,7 +13,7 @@ import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   ResponsiveContainer, Tooltip,
   BarChart, Bar, XAxis, YAxis, Cell, ReferenceLine, LabelList,
-  LineChart, Line, CartesianGrid, Legend,
+  LineChart, Line, CartesianGrid,
 } from "recharts";
 import toast from "react-hot-toast";
 import { resultsAPI } from "../services/api";

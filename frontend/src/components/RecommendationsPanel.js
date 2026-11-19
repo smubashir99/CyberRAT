@@ -71,7 +71,7 @@ function parseRecommendation(raw) {
 
   // Extract NIST domain (word before " — " or " - ")
   // Pattern: IDENTIFY, PROTECT, DETECT, RESPOND, RECOVER
-  const domainMatch = afterPriority.match(/^([A-Z]+)\s*[—\-]\s*/);
+  const domainMatch = afterPriority.match(/^([A-Z]+)\s*[—-]\s*/);
   const domain      = domainMatch ? domainMatch[1].toUpperCase() : "PROTECT";
   const afterDomain = domainMatch ? afterPriority.slice(domainMatch[0].length) : afterPriority;
 
@@ -181,7 +181,7 @@ function RecCard({ rec, index, defaultOpen }) {
                 {parsed.actionLines.map((line, i) => (
                   <li key={i} className="rec-action-item">
                     <span className="rec-action-bullet">→</span>
-                    <span>{line.replace(/^[\d.•\-]+\s*/, "")}</span>
+                    <span>{line.replace(/^[\d.•-]+\s*/, "")}</span>
                   </li>
                 ))}
               </ul>

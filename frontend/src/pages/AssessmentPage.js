@@ -223,12 +223,6 @@ const NIST_COLORS = {
   Recover:  "#bc8cff",
 };
 
-// Adoption gap data per criterion for review screen
-const CRITERION_ADOPTION = {
-  c1: 26, c2: 39, c3: 22, c4: 26, c5: 35,
-  c6: 38, c7: 12, c8: 30, c9: 39, c10: 24,
-};
-
 // minimum and maximum possible scores for the assessment (used for scoring and normalization)
 export default function AssessmentPage() {
   const navigate = useNavigate();

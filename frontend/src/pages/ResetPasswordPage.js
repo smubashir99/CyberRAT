@@ -188,7 +188,7 @@ function PasswordStrengthBar({ password }) {
     password.length >= 8,
     /[A-Z]/.test(password),
     /[0-9]/.test(password),
-    /[!@#$%^&*()\-_=+\[\]{}|;':",.<>?/`~\\]/.test(password),
+    /[!@#$%^&*()\-_=+[\]{}|;':",.<>?/`~\\]/.test(password),
   ];
   const score  = checks.filter(Boolean).length;
   const labels = ["Too weak", "Weak", "Fair", "Strong", "Very strong"];

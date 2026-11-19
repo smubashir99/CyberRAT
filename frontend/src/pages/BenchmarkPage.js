@@ -15,13 +15,12 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  BarChart, Bar, XAxis, YAxis, Cell, ReferenceLine, LabelList,
+  Bar, XAxis, YAxis, Cell, ReferenceLine, LabelList,
   ResponsiveContainer, Tooltip, CartesianGrid,
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   ComposedChart, Line,
 } from "recharts";
 import { resultsAPI } from "../services/api";
-import { useAuth } from "../context/AuthContext";
 import "./BenchmarkPage.css";
 
 /* ── MTU/NCSC 2025 sector data (n=894) ───────────────────────── */
@@ -132,21 +131,9 @@ function ScoreGauge({ score, label, sub, highlight }) {
   );
 }
 
-/* ── Custom bar label ─────────────────────────────────────────── */
-// Only show label for user's sector bar
-const CustomBarLabel = ({ x, y, width, value, isUser }) => {
-  if (!isUser) return null;
-  return (
-    <text x={x + width / 2} y={y - 6} fill="#00d4de" textAnchor="middle" fontSize={11} fontWeight={700}>
-      ▼ You
-    </text>
-  );
-};
-
 /* ── Main page ────────────────────────────────────────────────── */
 // BenchmarkPage component
 export default function BenchmarkPage() {
-  const { user }                     = useAuth();
   const [results,      setResults]   = useState([]);
   const [loading,      setLoading]   = useState(true);
   const [error,        setError]     = useState("");
@@ -272,7 +259,7 @@ export default function BenchmarkPage() {
           <div className="bm-selector__label">Select assessment to benchmark:</div>
           <div className="bm-selector__cards">
             {sortedResults.map((r) => {
-              {/* Determine score, risk level, and selection state */}
+              // Determine score, risk level, and selection state
               const s = parseFloat(r.overall_score ?? r.scores?.overall ?? 0);
               const rl = r.risk_level ?? r.scores?.risk_level ?? riskLabel(s);
               const isSelected = r.id === latest.id;
