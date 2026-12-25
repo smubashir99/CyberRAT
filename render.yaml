@@ -24,7 +24,7 @@ services:
     buildCommand: pip install -r requirements.txt
     # One worker: the ECDH demo key and the rate limiter live in memory,
     # so every request must reach the same process. Threads give concurrency.
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    startCommand: gunicorn "app:create_app('production')" --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
