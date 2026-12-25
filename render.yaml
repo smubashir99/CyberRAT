@@ -1,0 +1,82 @@
+# ================================================================
+# CyberRAT — Render Blueprint
+# Author: Syed Mubashir Ahmed Hashmi (20089221) — DBS Dublin
+# Creates: PostgreSQL database + Flask backend + React frontend
+# Values marked "sync: false" are secrets: Render asks for them
+# when you create the Blueprint. They are never stored in Git.
+# ================================================================
+
+databases:
+  - name: cyberrat-db
+    databaseName: cyberrat
+    user: cyberrat
+    plan: free
+    region: frankfurt
+
+services:
+  # ── Backend (Flask API) ──────────────────────────────────────
+  - type: web
+    name: cyberrat-backend
+    runtime: python
+    region: frankfurt
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker: the ECDH demo key and the rate limiter live in memory,
+    # so every request must reach the same process. Threads give concurrency.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FLASK_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyberrat-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Real emails in production (no OTP on screen)
+      - key: MAIL_DEBUG_MODE
+        value: "false"
+      - key: MAIL_SENDER_NAME
+        value: CyberRAT
+      # Frontend address: used for CORS and the password-reset link
+      - key: FRONTEND_URL
+        value: https://cyberrat-frontend.onrender.com
+      - key: CORS_ORIGINS
+        value: https://cyberrat-frontend.onrender.com
+      # ---- Secrets: Render asks for these when the Blueprint is created ----
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        sync: false
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_ANALYST_EMAIL
+        sync: false
+      - key: SEED_ANALYST_PASSWORD
+        sync: false
+
+  # ── Frontend (React static site) ─────────────────────────────
+  - type: web
+    name: cyberrat-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: build
+    envVars:
+      # No /api at the end: api.js already adds /api to every call
+      - key: REACT_APP_API_URL
+        value: https://cyberrat-backend.onrender.com
+      - key: CI
+        value: "false"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
